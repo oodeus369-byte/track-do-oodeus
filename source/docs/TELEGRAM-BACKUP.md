@@ -40,6 +40,10 @@ python tools/telegram_backup.py --restore manifesto.json  # reconstrói o ZIP do
 
 Arquivos baixados/reconstruídos vão para `C:\Users\maest\Backups\telegram-upload\downloads\`.
 
+## Agendamento
+
+Automação ativa: **Backup Telegram Zim** (`aut_223fec42b001KtAS2gRwPVsdgK`), cron `0 3 * * *` (03:00, hora local `America/Bahia`). Ela executa `tools/telegram_backup.py` e envia um novo backup com manifesto ao canal. O PC precisa estar ligado no horário; execuções perdidas ficam marcadas como *late/skipped*.
+
 ## Como o agente acessa o Telegram
 
 O bot vê somente o que chega a ele: arquivos enviados pelo script ou mensagens/arquivos **encaminhados** para `@oodeus_backup_bot`. Mensagens Salvas e chats onde o bot não participa são invisíveis. Para um vídeo grande, suba pelo Telegram Desktop direto no Zim e encaminhe a mensagem ao bot — o encaminhamento mantém o `file_id`, sem reenviar o arquivo.
