@@ -32,8 +32,10 @@ python tools/telegram_backup.py --dry-run
 # acesso geral ao canal
 python tools/telegram_files.py --scan                  # indexa documentos novos enviados/encaminhados ao bot
 python tools/telegram_files.py --list                  # lista o índice
+python tools/telegram_files.py --list documentos       # filtra por categoria/nome
 python tools/telegram_files.py --get NOME              # baixa/reconstrói um item
-python tools/telegram_files.py --send CAMINHO          # envia arquivo ou pasta em partes
+python tools/telegram_files.py --send CAMINHO --cat fotos  # envia com categoria
+python tools/telegram_files.py --pin                   # publica e fixa o índice no canal
 python tools/telegram_files.py --register manifesto.json  # registra um manifesto no índice
 python tools/telegram_backup.py --restore manifesto.json  # reconstrói o ZIP do backup
 ```
@@ -47,6 +49,16 @@ Automação ativa: **Backup Telegram Zim** (`aut_223fec42b001KtAS2gRwPVsdgK`), c
 ## Como o agente acessa o Telegram
 
 O bot vê somente o que chega a ele: arquivos enviados pelo script ou mensagens/arquivos **encaminhados** para `@oodeus_backup_bot`. Mensagens Salvas e chats onde o bot não participa são invisíveis. Para um vídeo grande, suba pelo Telegram Desktop direto no Zim e encaminhe a mensagem ao bot — o encaminhamento mantém o `file_id`, sem reenviar o arquivo.
+
+## Organização sem pastas
+
+O Telegram não tem pastas dentro do canal. A organização funciona por três camadas:
+
+1. **Categoria no índice:** `--send ARQUIVO --cat documentos|fotos|videos|audios|projeto` guarda a categoria no `telegram-index.json` e filtra com `--list documentos`.
+2. **Nome/legenda:** os arquivos enviados pelo bot recebem prefixo `categoria_nome` e legenda `#categoria`. Assim você também encontra coisas pelo nome no próprio Telegram.
+3. **Índice fixado:** `--pin` publica uma mensagem com todos os itens e a fixa no topo do Zim. Clique nela para ver a lista; para baixar, peça ao agente com `--get NOME`.
+
+Para separação ainda mais literal, crie **um canal por categoria** (por exemplo `Zim Documentos`, `Zim Fotos`) e adicione o bot como administrador em cada um — o Obsidian/Telegram agrupa canais em pastas na barra lateral. Isso exige criar os canais manualmente; o bot não cria canais.
 
 ## Ressalvas
 

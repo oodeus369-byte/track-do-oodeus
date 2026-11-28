@@ -14,6 +14,7 @@ import uuid
 import zipfile
 import datetime
 import urllib.request
+import urllib.parse
 from pathlib import Path
 
 OUT = Path(r'C:\Users\maest\Backups\telegram-upload')
@@ -47,6 +48,22 @@ def api(method, params=None):
         url += '?' + urlencode(params)
     with urllib.request.urlopen(url, timeout=60) as r:
         return json.loads(r.read().decode('utf-8'))
+
+
+def api_post(method, params):
+    req = urllib.request.Request(
+        API + '/' + method,
+        data=urllib.parse.urlencode(params).encode('utf-8'),
+    )
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read().decode('utf-8'))
+
+
+def categoria_de(texto):
+    for tok in str(texto or '').split():
+        if tok.startswith('#'):
+            return tok[1:]
+    return ''
 
 
 def baixar(file_id, dest):
@@ -118,31 +135,43 @@ def cmd_scan(idx):
         if not doc.get('file_id'):
             continue
         nome = doc.get('file_name') or ('arquivo-' + str(doc.get('file_id'))[:12])
-        idx['items'][nome] = {
+        cat = categoria_de(msg.get('caption') or '')
+        idx['items'][(cat + '/' if cat else '') + nome] = {
             'kind': 'single', 'file_id': doc['file_id'],
             'size': doc.get('file_size', 0),
             'date': datetime.datetime.fromtimestamp(msg.get('date', 0)).isoformat(),
             'chat': (msg.get('chat') or {}).get('id'),
+            'category': cat,
         }
         novos += 1
-        print('indexado: ' + nome)
+        print('indexado: ' + ((cat + '/') if cat else '') + nome)
     salvar(idx)
     print('novos: %d | total: %d' % (novos, len(idx['items'])))
     return 0
 
 
-def cmd_list(idx):
-    if not idx['items']:
-        print('indice vazio')
+def cmd_list(idx, filtro=''):
+    itens = idx['items']
+    if filtro:
+        itens = {k: v for k, v in itens.items()
+                 if filtro.lower() in k.lower() or filtro.lower() in str(v.get('category', '')).lower()}
+    if not itens:
+        print('indice vazio' + ((' para: ' + filtro) if filtro else ''))
         return 0
-    for nome, v in sorted(idx['items'].items()):
-        print('%-52s %8.1f MB  %s  %s' % (
-            nome[:52], (v.get('size') or 0) / 1048576, v.get('kind'), v.get('date', '')[:19]))
+    print('%-12s %-46s %9s  %s' % ('CATEGORIA', 'NOME', 'TAMANHO', 'DATA'))
+    for nome, v in sorted(itens.items()):
+        print('%-12s %-46s %7.1f MB  %s' % (
+            (v.get('category') or '-')[:12], nome[:46], (v.get('size') or 0) / 1048576, v.get('date', '')[:19]))
     return 0
 
 
 def cmd_get(idx, nome):
     item = idx['items'].get(nome)
+    if not item:
+        candidatos = [k for k in idx['items'] if k.lower().endswith(nome.lower())]
+        if len(candidatos) == 1:
+            nome = candidatos[0]
+            item = idx['items'][nome]
     if not item:
         print('NAO INDEXADO: ' + nome)
         return 1
@@ -167,8 +196,9 @@ def cmd_get(idx, nome):
     return 0
 
 
-def cmd_send(idx, origem):
+def cmd_send(idx, origem, cat=''):
     src = Path(origem)
+    prefixo = (cat + '_') if cat else ''
     if not src.exists():
         print('NAO EXISTE: ' + src)
         return 1
@@ -185,28 +215,52 @@ def cmd_send(idx, origem):
     partes = []
     for i in range(0, len(dados), CHUNK):
         n = len(partes) + 1
-        p = OUT / (src.name + ('.%02d' % n))
+        p = OUT / (prefixo + src.name + ('.%02d' % n))
         p.write_bytes(dados[i:i + CHUNK])
         partes.append(p)
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
     enviados = []
     for i, p in enumerate(partes, 1):
-        fid = enviar(p, '%s - parte %d/%d' % (src.name, i, len(partes)))
+        fid = enviar(p, (('#' + cat + ' ') if cat else '') + '%s - parte %d/%d' % (src.name, i, len(partes)))
         if not fid:
             print('FALHA parte %d' % i)
             return 1
         enviados.append({'name': p.name, 'file_id': fid})
         print('  parte %d/%d' % (i, len(partes)))
     manifest = {'stamp': stamp, 'zip': src.name, 'size': len(dados), 'parts': enviados}
-    mp = OUT / (src.name + '.' + stamp + '.manifest.json')
+    mp = OUT / (prefixo + src.name + '.' + stamp + '.manifest.json')
     mp.write_text(json.dumps(manifest, indent=2), encoding='utf-8')
-    enviar(mp, 'MANIFESTO ' + src.name)
-    idx['items'][src.name] = {
-        'kind': 'multi', 'zip': src.name, 'size': len(dados), 'parts': enviados,
-        'date': datetime.datetime.now().isoformat(), 'chat': CHAT,
+    enviar(mp, (('#' + cat + ' ') if cat else '') + 'MANIFESTO ' + src.name)
+    chave = (cat + '/' if cat else '') + src.name
+    idx['items'][chave] = {
+        'kind': 'multi', 'zip': prefixo + src.name, 'size': len(dados), 'parts': enviados,
+        'date': datetime.datetime.now().isoformat(), 'chat': CHAT, 'category': cat,
     }
     salvar(idx)
-    print('ENVIADO E INDEXADO: %s (%.1f MB)' % (src.name, len(dados) / 1048576))
+    print('ENVIADO E INDEXADO: %s (%.1f MB)' % (chave, len(dados) / 1048576))
+    return 0
+
+
+def cmd_pin(idx):
+    linhas = ['ÍNDICE ZIM — arquivos no bot', '']
+    for nome, v in sorted(idx['items'].items()):
+        linhas.append('[%s] %s — %.1f MB' % (
+            v.get('category') or 'geral', nome, (v.get('size') or 0) / 1048576))
+    if len(idx['items']) == 0:
+        linhas.append('(vazio)')
+    linhas.append('')
+    linhas.append('Use: python tools/telegram_files.py --list | --get NOME')
+    texto = '\n'.join(linhas)
+    out = api_post('sendMessage', {'chat_id': CHAT, 'text': texto[:3900]})
+    mid = out.get('result', {}).get('message_id')
+    if mid:
+        link = 'https://t.me/c/' + str(CHAT).replace('-100', '') + '/' + str(mid)
+        print('INDICE PUBLICADO: ' + link)
+        try:
+            api_post('pinChatMessage', {'chat_id': CHAT, 'message_id': mid})
+            print('INDICE FIXADO no topo do canal')
+        except Exception as e:
+            print('nao foi possivel fixar (precisa de permissao): ' + str(e)[:100])
     return 0
 
 
@@ -218,13 +272,21 @@ def main():
     if '--scan' in sys.argv:
         return cmd_scan(idx)
     if '--list' in sys.argv:
-        return cmd_list(idx)
+        i = sys.argv.index('--list')
+        filtro = sys.argv[i + 1] if i + 1 < len(sys.argv) and not sys.argv[i + 1].startswith('--') else ''
+        return cmd_list(idx, filtro)
     if '--get' in sys.argv:
         i = sys.argv.index('--get')
         return cmd_get(idx, sys.argv[i + 1])
     if '--send' in sys.argv:
         i = sys.argv.index('--send')
-        return cmd_send(idx, sys.argv[i + 1])
+        cat = ''
+        if '--cat' in sys.argv:
+            c = sys.argv.index('--cat')
+            cat = sys.argv[c + 1] if c + 1 < len(sys.argv) else ''
+        return cmd_send(idx, sys.argv[i + 1], cat)
+    if '--pin' in sys.argv:
+        return cmd_pin(idx)
     if '--register' in sys.argv:
         i = sys.argv.index('--register')
         man = json.loads(Path(sys.argv[i + 1]).read_text(encoding='utf-8'))
@@ -236,7 +298,7 @@ def main():
         salvar(idx)
         print('REGISTRADO: %s (%d partes)' % (nome, len(man.get('parts', []))))
         return 0
-    print('Uso: --scan | --list | --get <nome> | --send <arquivo|pasta> | --register <manifest.json>')
+    print('Uso: --scan | --list [filtro] | --get <nome> | --send <arquivo|pasta> [--cat categoria] | --pin | --register <manifest.json>')
     return 0
 
 
