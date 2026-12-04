@@ -610,6 +610,37 @@ var require_mobile = __commonJS({
 @media (min-width: 1025px) {
   .ct-sidebar-toggle-holder, .ct-sidebar-toggle, .ct-sidebar-scrim { display: none !important; }
 }
+
+/* [R35] Modal "Configura\xE7\xE3o detalhada da prova" no celular: o header com
+   dois grupos lado a lado estourava a largura e o body tinha overflow:hidden
+   numa coluna de 260px \u2014 cortava e impedia rolagem. Agora o header quebra,
+   o body vira uma coluna e o modal inteiro rola (inclusive em paisagem). */
+@media (max-width: 820px), (max-height: 500px) {
+  .modal-config-prova {
+    width: min(96vw, 900px) !important; max-width: 96vw !important;
+    height: auto !important; max-height: 94vh !important;
+    overflow-x: hidden !important; overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .modal-config-prova .report-header {
+    display: flex !important; flex-direction: column !important;
+    align-items: stretch !important; gap: 10px !important; padding: 18px !important;
+  }
+  .modal-config-prova .report-header > div { min-width: 0 !important; }
+  .modal-config-prova .report-header > div:last-child { flex-wrap: wrap !important; }
+  .modal-config-prova .report-body {
+    display: flex !important; flex-direction: column !important;
+    flex: none !important; overflow: visible !important;
+    padding: 14px !important; gap: 12px !important;
+  }
+  .modal-config-prova .report-body > div { overflow: visible !important; }
+  .modal-config-prova #matsDisp { max-height: 150px !important; overflow-y: auto !important; }
+  .modal-config-prova #listaDeBlocos { overflow: visible !important; max-height: none !important; padding-right: 0 !important; }
+  .modal-config-prova .report-footer {
+    position: sticky !important; bottom: 0 !important; z-index: 2 !important;
+    background: var(--bg2) !important; padding: 10px 14px !important; flex-wrap: wrap !important;
+  }
+}
 `;
     function applyState(contentEl, open) {
       if (!contentEl || !contentEl.classList) return;
@@ -27204,7 +27235,7 @@ function reloadPagina() {\r
         const disponiveis = materias.filter(m => !idSet.has(m.id));\r
 \r
         overlay.innerHTML = \`\r
-      <div class="modal-content report-modal" style="width:900px; max-width:96vw; height:90vh; display:flex; flex-direction:column">\r
+      <div class="modal-content report-modal modal-config-prova" style="width:900px; max-width:96vw; height:90vh; display:flex; flex-direction:column">\r
         <div class="modal-close-btn" onclick="this.closest('.modal-overlay').remove()">\u2715</div>\r
         <div class="report-header" style="display:flex; justify-content:space-between; align-items:center">\r
           <div>\r
@@ -27554,7 +27585,7 @@ function reloadPagina() {\r
         const isAreaMean = localConfig.scoringMode === 'media_areas';\r
 \r
         overlay.innerHTML = \`\r
-          <div class="modal-content report-modal" style="width:900px; max-width:96vw; height:90vh; display:flex; flex-direction:column">\r
+          <div class="modal-content report-modal modal-config-prova" style="width:900px; max-width:96vw; height:90vh; display:flex; flex-direction:column">\r
             <div class="modal-close-btn" onclick="this.closest('.modal-overlay').remove()">\u2715</div>\r
             <div class="report-header" style="display:flex; justify-content:space-between; align-items:center">\r
               <div>\r
