@@ -641,6 +641,68 @@ var require_mobile = __commonJS({
     background: var(--bg2) !important; padding: 10px 14px !important; flex-wrap: wrap !important;
   }
 }
+
+/* [R36] Assistentes de cadastro (novo concurso e registrar realizado): o .page
+   era um grid fixo de 280px 1fr \u2014 em 390px sobravam 112px para o formul\xE1rio,
+   com o texto uma palavra por linha e a imagem/card cortados. No celular os
+   pain\xE9is empilham, as etapas viram uma faixa horizontal e as grades internas
+   (tipos de concurso, op\xE7\xF5es 4 colunas, form em 2/3 colunas) viram uma coluna. */
+@media (max-width: 820px), (max-height: 500px) {
+  .ct-page-body .page.wizard-cadastro {
+    display: flex !important; flex-direction: column !important;
+    min-height: 0 !important; width: 100% !important;
+  }
+  .ct-page-body .wizard-cadastro .left-panel {
+    position: static !important; height: auto !important;
+    width: 100% !important; max-width: 100% !important;
+    overflow: visible !important; padding: 12px 16px 14px !important;
+    border-right: none !important; border-bottom: 1px solid var(--border) !important;
+  }
+  .ct-page-body .wizard-cadastro .back-btn { margin-bottom: 12px !important; }
+  .ct-page-body .wizard-cadastro .left-title { margin-bottom: 10px !important; }
+  .ct-page-body .wizard-cadastro .left-panel .steps {
+    flex-direction: row !important; flex-wrap: nowrap !important;
+    overflow-x: auto !important; overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch; gap: 8px !important; padding-bottom: 6px !important;
+  }
+  .ct-page-body .wizard-cadastro .step-item { flex: 0 0 auto !important; min-width: 128px !important; }
+  .ct-page-body .wizard-cadastro .step-desc { font-size: 10px !important; white-space: normal !important; }
+  .ct-page-body .wizard-cadastro .preview-box { margin-top: 12px !important; padding: 12px !important; }
+  .ct-page-body .wizard-cadastro .right-content {
+    width: 100% !important; max-width: 100% !important; flex: none !important;
+    padding: 16px !important; overflow: visible !important;
+  }
+  .ct-page-body .wizard-cadastro .right-content .step-panel,
+  .ct-page-body .wizard-cadastro .right-content .step-panel.active {
+    width: 100% !important; max-width: 100% !important; overflow: visible !important;
+  }
+  .ct-page-body .wizard-cadastro .right-content img {
+    max-width: 100% !important; height: auto !important; object-fit: contain !important;
+  }
+  .ct-page-body .wizard-cadastro .right-content .tipo-options { grid-template-columns: 1fr !important; }
+  .ct-page-body .wizard-cadastro .right-content div[style*="repeat(4,1fr)"] { grid-template-columns: repeat(2, 1fr) !important; }
+  .ct-page-body .wizard-cadastro .right-content .form-row.cols-2,
+  .ct-page-body .wizard-cadastro .right-content .form-row.cols-3,
+  .ct-page-body .wizard-cadastro .right-content .date-options { grid-template-columns: 1fr !important; }
+  .ct-page-body .wizard-cadastro .right-content .step-title { font-size: 20px !important; }
+  .ct-page-body .wizard-cadastro .right-content .step-subtitle { font-size: 12px !important; line-height: 1.5 !important; }
+  /* O bot\xE3o "Pr\xF3ximo" de 255px somado ao "Voltar" estourava a linha do rodap\xE9. */
+  .ct-page-body .wizard-cadastro .right-content .bottom-nav {
+    flex-wrap: wrap !important; gap: 10px !important; margin-top: 28px !important;
+  }
+  .ct-page-body .wizard-cadastro .right-content .btn-next {
+    width: 100% !important; max-width: 100% !important;
+    justify-content: center !important; white-space: normal !important;
+    padding: 11px 14px !important; box-sizing: border-box !important;
+  }
+  /* min-width:auto do grid item deixava a coluna 10px maior que o formul\xE1rio. */
+  .ct-page-body .wizard-cadastro .right-content .form-group { min-width: 0 !important; }
+  .ct-page-body .wizard-cadastro .right-content .form-input,
+  .ct-page-body .wizard-cadastro .right-content select,
+  .ct-page-body .wizard-cadastro .right-content textarea {
+    width: 100% !important; min-width: 0 !important; max-width: 100% !important;
+  }
+}
 `;
     function applyState(contentEl, open) {
       if (!contentEl || !contentEl.classList) return;
@@ -4383,7 +4445,7 @@ var require_body2 = __commonJS({
     <div class="bg-grid"></div>\r
   </div>\r
 \r
-  <div class="page">\r
+  <div class="page wizard-cadastro">\r
 \r
     <!-- LEFT PANEL -->\r
     <aside class="left-panel">\r
@@ -4491,7 +4553,7 @@ var require_body2 = __commonJS({
             foi realizado para guardar em suas m\xE9tricas.</div>\r
         </div>\r
 \r
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px">\r
+        <div class="tipo-options" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px">\r
           <div class="date-option" onclick="escolherTipo('ativo')" style="padding:28px 24px">\r
             <div class="date-option-icon" style="font-size:36px;margin-bottom:14px">\u{1F3AF}</div>\r
             <div class="date-option-title" style="font-size:17px;margin-bottom:8px">Novo Foco de Concurso</div>\r
