@@ -42035,6 +42035,9 @@ var require_data = __commonJS({
           const listC = this.getConcursos();
           listC.push(novoConcurso);
           this._set("ct_concursos", listC);
+          const listM = this._get("ct_materias") || [];
+          const listT = this._get("ct_topicos") || [];
+          const listS = this._get("ct_subtopicos") || [];
           sourceMaterias.forEach((m) => {
             const oldMId = m.id;
             const newMId = this._id();
@@ -42042,11 +42045,18 @@ var require_data = __commonJS({
             const normalizedName = normalizeMateriaName(m.nome);
             if (normalizedName) materiaNameMap[normalizedName] = newMId;
             const { topicos, ...mData } = m;
-            this.saveMateria({ ...mData, cadernos: sanitizeImportedCadernos(mData.cadernos), id: newMId, concursoId: newCId });
+            const materiaImportada = {
+              ...mData,
+              cadernos: sanitizeImportedCadernos(mData.cadernos),
+              id: newMId,
+              concursoId: newCId
+            };
+            if (materiaImportada.nome != null) materiaImportada.nome = this._formatMateriaNome(materiaImportada.nome);
+            listM.push(materiaImportada);
             (topicos || []).forEach((t) => {
               const newTId = this._id();
               const { subtopicos, estudado, estudadoEm, revisaoData, logEstudo, _esperandoReset, ...tData } = t;
-              this.saveTopico({
+              listT.push({
                 ...tData,
                 cadernos: sanitizeImportedCadernos(tData.cadernos),
                 id: newTId,
@@ -42059,13 +42069,14 @@ var require_data = __commonJS({
               });
               (subtopicos || []).forEach((s) => {
                 const newSId = this._id();
-                const listS = this._get("ct_subtopicos") || [];
                 const { estudado: estudado2, estudadoEm: estudadoEm2, ...sData } = s;
                 listS.push({ ...sData, cadernos: sanitizeImportedCadernos(sData.cadernos), id: newSId, topicoId: newTId, materiaId: newMId, concursoId: newCId, estudado: false, estudadoEm: null });
-                this._set("ct_subtopicos", listS);
               });
             });
           });
+          this._set("ct_materias", listM);
+          this._set("ct_topicos", listT);
+          this._set("ct_subtopicos", listS);
           const estrutura = data.estrutura || data.crono || {};
           if (estrutura.cronoWeekly) {
             localStorage.setItem(`ct_crono_${newCId}`, typeof estrutura.cronoWeekly === "string" ? estrutura.cronoWeekly : JSON.stringify(estrutura.cronoWeekly));
