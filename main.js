@@ -8803,15 +8803,15 @@ function validarUrlMaterial(rotulo, url) {
   const r = String(rotulo || '').trim().toUpperCase();
   const raw = String(url || '').trim();
   if (r === 'NOTA') return { ok: true, url: raw };
+  // [R42] No original, wikilink/caminho do vault eram aceitos para QUALQUER
+  // tipo \u2014 o R39 bloqueou QUEST/FLASH. Liberado de novo (VIDEO continua s\xF3 https).
   if (r === 'PDF' && (ehLinkWiki(raw) || ehCaminhoVaultInterno(raw))) return { ok: true, url: raw };
-  if (ehLinkWiki(raw)) return { ok: false, reason: 'Wikilink [[...]] s\xF3 vale para Anota\xE7\xF5es e PDFs.' };
   if (r === 'VIDEO') {
+    if (ehLinkWiki(raw)) return { ok: false, reason: 'Videoaula requer um link https:// do site ou do v\xEDdeo.' };
     if (/^https?:\\/\\//i.test(raw)) return { ok: true, url: raw };
     return { ok: false, reason: 'Videoaula requer um link https:// do site ou do v\xEDdeo.' };
   }
-  // [R41] No original, QUEST e FLASH tamb\xE9m aceitavam caminho do vault \u2014
-  // o port R39 passou a bloquear. Mantido aqui s\xF3 para esses dois tipos.
-  if ((r === 'QUEST' || r === 'FLASH') && ehCaminhoVaultInterno(raw)) return { ok: true, url: raw };
+  if ((r === 'QUEST' || r === 'FLASH') && (ehLinkWiki(raw) || ehCaminhoVaultInterno(raw))) return { ok: true, url: raw };
   return CT._safeMaterialUrlInfo
     ? CT._safeMaterialUrlInfo(raw, { allowInternalFlash: r === 'FLASH' })
     : { ok: true, url: raw };
@@ -9036,6 +9036,13 @@ async function abrirCaderno(event, url, rotulo) {
     } else {
       alert('Abrir notas do vault requer o host do plugin Track do Oodeus.');
     }
+    return;
+  }
+  // [R42] Wikilink em QUEST/FLASH (ex.: link do PDF++ colado no caderno de
+  // quest\xF5es) resolve para o arquivo real \u2014 n\xE3o \xE9 mais bloqueado como antes.
+  if (tipo !== 'NOTA' && ehLinkWiki(url)) {
+    if (h && typeof h.openVaultFile === 'function' && h.openVaultFile(url)) return;
+    alert('Abrir links do vault requer o host do plugin Track do Oodeus.');
     return;
   }
   if (tipo === 'PDF' && (ehLinkWiki(url) || ehCaminhoVaultInterno(url))) {
@@ -43808,12 +43815,19 @@ module.exports = class TrackOodeusPlugin extends Plugin {
           }
         } catch (_) {
         }
+        if (!file && !/\.[a-z0-9]+$/i.test(filePath) && app.vault && typeof app.vault.getAbstractFileByPath === "function") {
+          try {
+            file = app.vault.getAbstractFileByPath(filePath + ".md");
+          } catch (_) {
+          }
+        }
         if (!file && app.vault && typeof app.vault.getFiles === "function") {
           const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-          const alvo = norm(filePath.replace(/\.[^.]+$/, ""));
+          const ext = /\.[a-z0-9]+$/i.exec(filePath);
+          const alvo = norm(ext ? filePath.slice(0, -ext[0].length) : filePath);
           const basename = alvo.split("/").pop();
           const candidatos = app.vault.getFiles().filter((f) => {
-            if (!/\.pdf$/i.test(f.path)) return false;
+            if (ext && !f.path.toLowerCase().endsWith(ext[0].toLowerCase())) return false;
             const p = norm(f.path.replace(/\.[^.]+$/, ""));
             return p === alvo || p.split("/").pop() === basename;
           });
