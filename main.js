@@ -43867,7 +43867,7 @@ module.exports = class TrackOodeusPlugin extends Plugin {
           } catch (_) {
           }
           try {
-            this.app.workspace.openLinkText(alvo, "", true);
+            window.open(alvo, "_blank", "noopener");
             return;
           } catch (__) {
           }
@@ -43877,16 +43877,7 @@ module.exports = class TrackOodeusPlugin extends Plugin {
           return;
         } catch (___) {
         }
-        try {
-          window.open(alvo, "_blank", "noopener");
-          return;
-        } catch (___) {
-        }
-        try {
-          this.app.workspace.openLinkText(alvo, "", true);
-        } catch (____) {
-          new Notice("N\xE3o foi poss\xEDvel abrir o link: " + alvo);
-        }
+        new Notice("N\xE3o foi poss\xEDvel abrir o link. Copie e abra no navegador: " + alvo);
       }
     });
     window.__CT_SHELL__ = true;
