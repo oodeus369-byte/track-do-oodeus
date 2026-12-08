@@ -43713,7 +43713,7 @@ ${salario}`;
 });
 
 // main.js
-var { Plugin, Notice } = require("obsidian");
+var { Plugin, Notice, Platform } = require("obsidian");
 var { initHost } = require_host();
 var { VIEW_TYPE, PAGES, TrackPageView } = require_shell();
 var EMBEDDED_ASSETS = require_assets_embedded();
@@ -43798,11 +43798,22 @@ module.exports = class TrackOodeusPlugin extends Plugin {
           }
         } catch (_) {
         }
+        if (!file && app.vault && typeof app.vault.getFiles === "function") {
+          const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+          const alvo = norm(filePath.replace(/\.[^.]+$/, ""));
+          const basename = alvo.split("/").pop();
+          const candidatos = app.vault.getFiles().filter((f) => {
+            if (!/\.pdf$/i.test(f.path)) return false;
+            const p = norm(f.path.replace(/\.[^.]+$/, ""));
+            return p === alvo || p.split("/").pop() === basename;
+          });
+          file = candidatos[0] || null;
+        }
         if (!file) {
           new Notice("Arquivo do vault n\xE3o encontrado: " + filePath);
           return;
         }
-        let linktext = filePath;
+        let linktext = file.path;
         try {
           if (app.metadataCache && typeof app.metadataCache.fileToLinktext === "function") {
             linktext = app.metadataCache.fileToLinktext(file, "", true);
@@ -43813,17 +43824,39 @@ module.exports = class TrackOodeusPlugin extends Plugin {
       },
       // [R38] Links externos (materiais, guias, GitHub): window.open é
       // ignorado no WebView mobile; openLinkText usa o navegador do sistema.
+      // [R40] Desktop: window.open abre o navegador (openLinkText nem sempre
+      // repassa URLs externas). Celular: openLinkText é a API oficial; se não
+      // responder, tentar `_system` do WebView e depois `_blank`.
       openExternal: (url) => {
         const alvo = String(url == null ? "" : url).trim();
         if (!alvo) return;
-        try {
-          this.app.workspace.openLinkText(alvo, "", false);
-        } catch (_) {
+        if (!Platform.isMobile) {
           try {
             window.open(alvo, "_blank", "noopener,noreferrer");
-          } catch (__) {
-            new Notice("N\xE3o foi poss\xEDvel abrir o link: " + alvo);
+            return;
+          } catch (_) {
           }
+        } else {
+          try {
+            this.app.workspace.openLinkText(alvo, "", true);
+            return;
+          } catch (_) {
+          }
+        }
+        try {
+          window.open(alvo, "_system");
+          return;
+        } catch (__) {
+        }
+        try {
+          window.open(alvo, "_blank", "noopener");
+          return;
+        } catch (___) {
+        }
+        try {
+          this.app.workspace.openLinkText(alvo, "", true);
+        } catch (____) {
+          new Notice("N\xE3o foi poss\xEDvel abrir o link: " + alvo);
         }
       }
     });
