@@ -20,8 +20,9 @@ var require_host = __commonJS({
     var _hostListVaultFiles = null;
     var _hostPickVaultFile = null;
     var _hostOpenVaultNote = null;
+    var _hostOpenVaultFile = null;
     var _hostOpenExternal = null;
-    function initHost2({ data = null, persist = null, window: hostWindow, navigate = null, currentPage = null, assetBase = null, assetUrl = null, listVaultNotes = null, pickVaultNote = null, listVaultFiles = null, pickVaultFile = null, openVaultNote = null, openExternal = null } = {}) {
+    function initHost2({ data = null, persist = null, window: hostWindow, navigate = null, currentPage = null, assetBase = null, assetUrl = null, listVaultNotes = null, pickVaultNote = null, listVaultFiles = null, pickVaultFile = null, openVaultNote = null, openVaultFile = null, openExternal = null } = {}) {
       _hostData = data && typeof data === "object" ? data : {};
       _hostPersist = typeof persist === "function" ? persist : null;
       _hostNavigate = typeof navigate === "function" ? navigate : null;
@@ -33,6 +34,7 @@ var require_host = __commonJS({
       _hostListVaultFiles = typeof listVaultFiles === "function" ? listVaultFiles : null;
       _hostPickVaultFile = typeof pickVaultFile === "function" ? pickVaultFile : null;
       _hostOpenVaultNote = typeof openVaultNote === "function" ? openVaultNote : null;
+      _hostOpenVaultFile = typeof openVaultFile === "function" ? openVaultFile : null;
       _hostOpenExternal = typeof openExternal === "function" ? openExternal : null;
       _hostLoaded = true;
       const api = {
@@ -145,6 +147,18 @@ var require_host = __commonJS({
             if (_hostOpenVaultNote) _hostOpenVaultNote(path);
           } catch (e) {
           }
+        },
+        // [R39] Arquivo do vault (PDF): abrir com fragmento (#page=, #search=)
+        // preservado — é o host quem resolve o arquivo e chama openLinkText.
+        openVaultFile(link) {
+          try {
+            if (_hostOpenVaultFile) {
+              _hostOpenVaultFile(link);
+              return true;
+            }
+          } catch (e) {
+          }
+          return false;
         },
         // [R38] Links externos: window.open é ignorado no WebView do Obsidian
         // mobile. O host usa app.openLinkText (desktop + mobile).
@@ -8347,7 +8361,7 @@ function abrirModalCaderno(tid, sid, isMateria) {
           padding:10px 14px;color:var(--text);font-family:var(--sans);font-size:12px;outline:none;box-sizing:border-box"
           onkeydown="if(event.key==='Enter')confirmarModalCaderno(true)">
         <button id="modalNotaBtn" type="button" onclick="buscarNotaVault('modalLinkInput')" style="display:none;margin-top:8px;padding:8px 12px;border:1px dashed var(--accent);border-radius:8px;background:transparent;color:var(--accent);font-family:var(--sans);font-size:12px;cursor:pointer">\u{1F50D} Buscar nota do vault</button>
-        <button id="modalArquivoBtn" type="button" onclick="buscarArquivoVault('modalLinkInput')" style="margin-top:8px;padding:8px 12px;border:1px dashed var(--accent2);border-radius:8px;background:transparent;color:var(--accent2);font-family:var(--sans);font-size:12px;cursor:pointer">\u{1F4CE} Buscar arquivo do vault (PDF, v\xEDdeo, nota\u2026)</button>
+        <button id="modalArquivoBtn" type="button" onclick="buscarArquivoVault('modalLinkInput')" style="display:none;margin-top:8px;padding:8px 12px;border:1px dashed var(--accent2);border-radius:8px;background:transparent;color:var(--accent2);font-family:var(--sans);font-size:12px;cursor:pointer">\u{1F4CE} Buscar arquivo do vault (PDF)</button>
       </div>
       <div id="modalAddFeedback" style="min-height:16px;font-size:11px;color:var(--green);margin-top:-6px;margin-bottom:10px"></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -8373,6 +8387,8 @@ function abrirModalCaderno(tid, sid, isMateria) {
 
   overlay.addEventListener('click', e => { if (e.target === overlay) fecharModalCaderno(); });
   document.body.appendChild(overlay);
+  // [R39] ajusta bot\xF5es/placeholder para o tipo inicial (Quest\xF5es).
+  atualizarCamposNotaModal();
   // [R23] digitar \`[[\` no Link abre o autocomplete de notas do vault.
   conectarWikiNoCampo('modalLinkInput');
   setTimeout(() => document.getElementById('modalLinkInput')?.focus(), 50);
@@ -8422,12 +8438,23 @@ function atualizarPlaceholderNomeMaterial() {
 // o caminho escolhido vira o "link" do material; abertura via host.openVaultNote.
 function atualizarCamposNotaModal() {
   const tipo = CADERNO_TIPOS[_modalTipoSel] || CADERNO_TIPOS[0];
+  const rotulo = tipo.rotulo;
+  // [R39] O seletor de NOTA do vault s\xF3 aparece em Anota\xE7\xF5es; o de arquivo
+  // s\xF3 em PDF (com #page=/#search=). VIDEO e os demais ficam com link externo.
   const btn = document.getElementById('modalNotaBtn');
-  if (btn) btn.style.display = tipo.rotulo === 'NOTA' ? 'inline-block' : 'none';
+  if (btn) btn.style.display = rotulo === 'NOTA' ? 'inline-block' : 'none';
+  const arq = document.getElementById('modalArquivoBtn');
+  if (arq) arq.style.display = rotulo === 'PDF' ? 'inline-block' : 'none';
   const li = document.getElementById('modalLinkInput');
-  if (li) li.placeholder = tipo.rotulo === 'NOTA'
-    ? 'Escolha uma nota do vault com o bot\xE3o acima'
-    : 'https://..., arquivo do vault ou C:\\\\caminho\\\\arquivo.pdf';
+  if (li) {
+    li.placeholder = rotulo === 'NOTA'
+      ? 'Escolha uma nota do vault com o bot\xE3o acima'
+      : rotulo === 'PDF'
+        ? 'PDFs/livro.pdf#page=3  (ou #search=trecho, ou [[link]])'
+        : rotulo === 'VIDEO'
+          ? 'https://... link da videoaula (YouTube, site...)'
+          : 'https://...';
+  }
 }
 
 // [R33] Nosso modal de material tem z-index 9999; o seletor fuzzy do Obsidian
@@ -8593,13 +8620,8 @@ function confirmarModalCaderno(continuar = false) {
     return;
   }
   const tipo = CADERNO_TIPOS[_modalTipoSel];
-  // [ADI\xC7\xC3O OODEUS] NOTA: url \xE9 o caminho da nota no vault (n\xE3o \xE9 URL externa \u2014
-  // a checagem de seguran\xE7a \xE9 para links http/file)
-  const info = (tipo.rotulo === 'NOTA' || ehLinkWiki(url) || ehCaminhoVaultInterno(url))
-    ? { ok: true, url }
-    : (CT._safeMaterialUrlInfo
-        ? CT._safeMaterialUrlInfo(url, { allowInternalFlash: tipo.rotulo === 'FLASH' })
-        : { ok: true, url });
+  // [R39] valida\xE7\xE3o por tipo: NOTA/PDF usam o vault, VIDEO exige https.
+  const info = validarUrlMaterial(tipo.rotulo, url);
   if (!info.ok) {
     linkInput.style.borderColor = 'var(--red)';
     setTimeout(() => linkInput.style.borderColor = '', 1200);
@@ -8774,6 +8796,24 @@ function ehCaminhoVaultInterno(url) {
   return /\\.(pdf|html?|mp4|webm|mkv|avi|mov|m4v|wmv|png|jpe?g|gif|md)(?:[?#].*)?$/i.test(raw);
 }
 
+// [R39] Cada tipo tem um destino: NOTA \u2192 nota do vault; PDF \u2192 arquivo do
+// vault (aceita #page=/#search= e wikilink com alias); VIDEO \u2192 https externo;
+// QUEST/FLASH \u2192 checagem original do app.
+function validarUrlMaterial(rotulo, url) {
+  const r = String(rotulo || '').trim().toUpperCase();
+  const raw = String(url || '').trim();
+  if (r === 'NOTA') return { ok: true, url: raw };
+  if (r === 'PDF' && (ehLinkWiki(raw) || ehCaminhoVaultInterno(raw))) return { ok: true, url: raw };
+  if (ehLinkWiki(raw)) return { ok: false, reason: 'Wikilink [[...]] s\xF3 vale para Anota\xE7\xF5es e PDFs.' };
+  if (r === 'VIDEO') {
+    if (/^https?:\\/\\//i.test(raw)) return { ok: true, url: raw };
+    return { ok: false, reason: 'Videoaula requer um link https:// do site ou do v\xEDdeo.' };
+  }
+  return CT._safeMaterialUrlInfo
+    ? CT._safeMaterialUrlInfo(raw, { allowInternalFlash: r === 'FLASH' })
+    : { ok: true, url: raw };
+}
+
 function normalizarUrlMaterialInput(url) {
   let normalized = String(url || '').trim().replace(/^["']+|["']+$/g, '');
   if (!normalized) return normalized;
@@ -8802,11 +8842,7 @@ function salvarEdicaoMaterialPopup(tid, sid, materialId) {
     return;
   }
 
-  const info = (tipo.rotulo === 'NOTA' || ehLinkWiki(url) || ehCaminhoVaultInterno(url))
-    ? { ok: true, url } // [ADI\xC7\xC3O OODEUS] caminho/wikilink da nota n\xE3o \xE9 URL externa
-    : (CT._safeMaterialUrlInfo
-        ? CT._safeMaterialUrlInfo(url, { allowInternalFlash: tipo.rotulo === 'FLASH' })
-        : { ok: true, url });
+  const info = validarUrlMaterial(rotulo, url); // [R39] valida\xE7\xE3o por tipo
   if (!info.ok) {
     if (linkInput) linkInput.style.borderColor = 'var(--red)';
     alert('Link bloqueado por seguranca:\\n' + (info.reason || 'URL inv\xE1lida.'));
@@ -8988,15 +9024,20 @@ async function abrirCaderno(event, url, rotulo) {
     event.stopPropagation();
   }
   const tipo = String(rotulo || '').trim().toUpperCase();
-  // [ADI\xC7\xC3O OODEUS/R24] NOTA e wikilink [[...]] abrem internamente no Obsidian
-  // (workspace.openLinkText via host) \u2014 antes da checagem de URL externa.
-  if (tipo === 'NOTA' || ehLinkWiki(url) || ehCaminhoVaultInterno(url)) {
-    const h = window.__CT_HOST__;
+  const h = window.__CT_HOST__;
+  // [R39] S\xF3 ANOTA\xC7\xD5ES abrem nota do vault. PDF abre o ARQUIVO (com #page/
+  // #search preservado); VIDEO/QUEST/FLASH seguem o link externo original.
+  if (tipo === 'NOTA') {
     if (h && typeof h.openVaultNote === 'function') {
       h.openVaultNote(ehLinkWiki(url) ? notaDeLinkWiki(url) : String(url || '').trim());
     } else {
       alert('Abrir notas do vault requer o host do plugin Track do Oodeus.');
     }
+    return;
+  }
+  if (tipo === 'PDF' && (ehLinkWiki(url) || ehCaminhoVaultInterno(url))) {
+    if (h && typeof h.openVaultFile === 'function' && h.openVaultFile(url)) return;
+    alert('Abrir PDFs do vault requer o host do plugin Track do Oodeus.');
     return;
   }
   const info = CT._safeMaterialUrlInfo
@@ -43734,6 +43775,41 @@ module.exports = class TrackOodeusPlugin extends Plugin {
           return;
         }
         new Notice("Nota do vault n\xE3o encontrada: " + p);
+      },
+      // [R39] PDF do vault: aceita caminho relativo OU wikilink com fragmento
+      // (`[[PDFs/livro.pdf#search=...|rótulo]]`). O arquivo precisa existir —
+      // nunca criar nota nova — e o fragmento é passado ao openLinkText para
+      // o leitor de PDF ir até a página/trecho selecionado.
+      openVaultFile: (link) => {
+        let raw = String(link == null ? "" : link).trim();
+        if (/^\[\[[^\]]+\]\]$/.test(raw)) raw = raw.slice(2, -2);
+        const pipe = raw.indexOf("|");
+        if (pipe >= 0) raw = raw.slice(0, pipe);
+        raw = raw.trim();
+        if (!raw) return;
+        const cut = raw.search(/[?#]/);
+        const filePath = cut === -1 ? raw : raw.slice(0, cut);
+        const frag = cut === -1 ? "" : raw.slice(cut);
+        const app = this.app;
+        let file = null;
+        try {
+          if (app.vault && typeof app.vault.getAbstractFileByPath === "function") {
+            file = app.vault.getAbstractFileByPath(filePath);
+          }
+        } catch (_) {
+        }
+        if (!file) {
+          new Notice("Arquivo do vault n\xE3o encontrado: " + filePath);
+          return;
+        }
+        let linktext = filePath;
+        try {
+          if (app.metadataCache && typeof app.metadataCache.fileToLinktext === "function") {
+            linktext = app.metadataCache.fileToLinktext(file, "", true);
+          }
+        } catch (_) {
+        }
+        app.workspace.openLinkText(linktext + frag, "", true);
       },
       // [R38] Links externos (materiais, guias, GitHub): window.open é
       // ignorado no WebView mobile; openLinkText usa o navegador do sistema.
