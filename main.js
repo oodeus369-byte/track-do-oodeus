@@ -67,6 +67,8 @@ var require_host = __commonJS({
             const list = Array.isArray(_hostData[BACKUP_FIELD]) ? _hostData[BACKUP_FIELD] : [];
             const rotulo = "Backup " + (/* @__PURE__ */ new Date()).toLocaleString("pt-BR");
             list.push({ rotulo, reason, exportadoEm: (/* @__PURE__ */ new Date()).toISOString(), json });
+            const LIMITE_BACKUPS = 5;
+            if (list.length > LIMITE_BACKUPS) list.splice(0, list.length - LIMITE_BACKUPS);
             _hostData[BACKUP_FIELD] = list;
             await _hostPersist(_hostData);
             return { ok: true, rotulo };
