@@ -8809,6 +8809,9 @@ function validarUrlMaterial(rotulo, url) {
     if (/^https?:\\/\\//i.test(raw)) return { ok: true, url: raw };
     return { ok: false, reason: 'Videoaula requer um link https:// do site ou do v\xEDdeo.' };
   }
+  // [R41] No original, QUEST e FLASH tamb\xE9m aceitavam caminho do vault \u2014
+  // o port R39 passou a bloquear. Mantido aqui s\xF3 para esses dois tipos.
+  if ((r === 'QUEST' || r === 'FLASH') && ehCaminhoVaultInterno(raw)) return { ok: true, url: raw };
   return CT._safeMaterialUrlInfo
     ? CT._safeMaterialUrlInfo(raw, { allowInternalFlash: r === 'FLASH' })
     : { ok: true, url: raw };
@@ -9038,6 +9041,13 @@ async function abrirCaderno(event, url, rotulo) {
   if (tipo === 'PDF' && (ehLinkWiki(url) || ehCaminhoVaultInterno(url))) {
     if (h && typeof h.openVaultFile === 'function' && h.openVaultFile(url)) return;
     alert('Abrir PDFs do vault requer o host do plugin Track do Oodeus.');
+    return;
+  }
+  // [R41] Caderno/Flashcards com caminho do vault: abrir o arquivo real
+  // (mesma resolu\xE7\xE3o por nome do PDF), em vez de cair no bloqueio de URL.
+  if ((tipo === 'QUEST' || tipo === 'FLASH') && ehCaminhoVaultInterno(url)) {
+    if (h && typeof h.openVaultFile === 'function' && h.openVaultFile(url)) return;
+    alert('Abrir arquivos do vault requer o host do plugin Track do Oodeus.');
     return;
   }
   const info = CT._safeMaterialUrlInfo
@@ -43838,15 +43848,20 @@ module.exports = class TrackOodeusPlugin extends Plugin {
           }
         } else {
           try {
-            this.app.workspace.openLinkText(alvo, "", true);
+            window.open(alvo, "_system");
             return;
           } catch (_) {
+          }
+          try {
+            this.app.workspace.openLinkText(alvo, "", true);
+            return;
+          } catch (__) {
           }
         }
         try {
           window.open(alvo, "_system");
           return;
-        } catch (__) {
+        } catch (___) {
         }
         try {
           window.open(alvo, "_blank", "noopener");
